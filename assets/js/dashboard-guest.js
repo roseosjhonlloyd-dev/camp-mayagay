@@ -566,7 +566,7 @@
             <span class="cabin-price">${peso(c.price)}/ ${c.unit}</span>
             ${ratingPillHtml(c)}
           </div>
-          <button class="book-now-btn" type="button" data-booknow="${c.id}">Book now</button>
+          <button class="book-now-btn" type="button" data-booknow="${c.id}">Reserve now</button>
         </div>
       </div>`;
     }).join('');
@@ -614,7 +614,7 @@
         <div class="amenity-list">${(c.amenities || []).map(a => `<span class="amenity-chip">${a}</span>`).join('')}</div>
         <p class="ro-label" style="margin:14px 0 6px;">Check-in and check-out</p>
         <div class="amenity-list"><span class="amenity-chip">Check-in: 2:00 PM</span><span class="amenity-chip">Check-out: 12:00 NN</span></div>
-        ${simple ? '' : `<button class="btn-primary acc-details-book" type="button" data-booknow="${c.id}">Book now</button>`}
+        ${simple ? '' : `<button class="btn-primary acc-details-book" type="button" data-booknow="${c.id}">Reserve now</button>`}
       </div>`;
     initAccomSliders(body);
     body.querySelectorAll('.accom-art').forEach(refreshSlider);
@@ -877,7 +877,7 @@
           <div class="acc2-actions">
             <span class="acc2-weeklabel">This week</span>
             <button type="button" class="acc2-btn ghost" data-details="${c.id}">Details</button>
-            <button type="button" class="acc2-btn solid" data-book="${c.id}">Book now</button>
+            <button type="button" class="acc2-btn solid" data-book="${c.id}">Reserve now</button>
           </div>
         </div>
       </div>`;
