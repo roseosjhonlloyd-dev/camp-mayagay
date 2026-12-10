@@ -594,7 +594,7 @@
   }
   .legend{display:flex; gap:18px; font-size:13px; font-weight:600;}
   .legend span{display:flex; align-items:center; gap:6px;}
-  .legend i{width:10px;height:10px;border-radius:3px;display:inline-block;}
+  .legend i{width:22px;height:5px;border-radius:999px;display:inline-block;}
   .legend .avail i{background:var(--leaf);}
   .legend .booked i{background:var(--clay);}
 
