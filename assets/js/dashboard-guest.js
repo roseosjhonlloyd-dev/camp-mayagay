@@ -1948,6 +1948,7 @@
             <div class="sum-head"><span>Type</span><span>Price</span></div>
             ${r.lineItems.map(li => `<div class="sum-row"><span>${li.label}</span><span>${peso(li.price)}</span></div>`).join('')}
             <div class="sum-total"><span>Total:</span><span>${peso(r.total)}</span></div>
+            ${paidAmountOf(r) > 0 ? `<div class="sum-row"><span>Payment ${Number(r.amountPaid) > 0 ? 'received' : 'sent'}</span><span>- ${peso(paidAmountOf(r))}</span></div><div class="sum-total"><span>Balance to pay:</span><span>${peso(balanceToPay(r))}</span></div>` : ''}
             ${r.cancelRequested ? '<p style="color:#8a6d1d;font-size:13px;margin:8px 0 0;">Cancellation requested \u2014 waiting for admin review.</p>' : ''}
             <div class="resv-actions">
               ${r.status === 'Cancelled' ? `<button class="btn-cancel-resv" data-id="${r.id}" data-action="delete">Delete</button>` : (r.cancelRequested ? '' : (canCancelNow(r) ? `<span class="cancel-note">You can cancel within 24 hours of booking while still Pending.</span><button class="btn-cancel-resv" data-id="${r.id}">Cancel booking</button>` : '<span class="cancel-closed">' + (String(r.status || '').toLowerCase() === 'confirmed' ? 'Confirmed bookings can no longer be cancelled.' : 'Cancellation is only allowed within 24 hours of booking.') + '</span>'))}
@@ -1961,7 +1962,7 @@
 
     const resBalance = r => {
       if (r.status === 'Cancelled' || r.payStatus === 'refunded' || r.payStatus === 'paid') return 0;
-      return Math.max(0, (Number(r.total) || 0) - (Number(r.amountPaid) || 0));
+      return balanceToPay(r);
     };
     const total = state.reservations.length;
     const upcoming = state.reservations.filter(r => r.status === 'Confirmed' || r.status === 'Pending').length;
@@ -2094,6 +2095,15 @@
     });
   });
 
+  // Amount already paid: admin-recorded if any, otherwise the amount sent on the submitted receipt.
+  function paidAmountOf(r){
+    const rec = Number(r.amountPaid) || 0;
+    return rec > 0 ? rec : (Number(r.payAmountSent) || 0);
+  }
+  function balanceToPay(r){
+    if (r.status === 'Cancelled' || r.payStatus === 'refunded' || r.payStatus === 'paid') return 0;
+    return Math.max(0, (Number(r.total) || 0) - paidAmountOf(r));
+  }
   function openReceipt(resId){
     const r = state.reservations.find(x => x.id === resId);
     if (!r) return;
@@ -2143,13 +2153,8 @@
       ${r.addons.length ? `<br><div class="receipt-row"><span>Add-ons:</span><span></span></div>` + r.addons.map(a => `<div class="receipt-row indent"><span>${a.label}:</span><span>${peso(a.price)}</span></div>`).join('') : ''}
       <hr class="receipt-divider">
       <div class="receipt-row bold"><span>Total Estimated Charges:</span><span>${peso(r.total)}</span></div>
-      ${(() => {
-        const paid = Number(r.amountPaid) > 0 ? Number(r.amountPaid) : (Number(r.payAmountSent) || 0);
-        if (!(paid > 0)) return '';
-        const bal = Math.max(0, Number(r.total) - paid);
-        return `<div class="receipt-row"><span>Less: Payment ${Number(r.amountPaid) > 0 ? 'Received' : 'Sent'}:</span><span>- ${peso(paid)}</span></div>
-      <div class="receipt-row bold"><span>Remaining Balance:</span><span>${peso(bal)}</span></div>`;
-      })()}
+      ${paidAmountOf(r) > 0 ? `<div class="receipt-row"><span>Less: Payment ${Number(r.amountPaid) > 0 ? 'Received' : 'Sent'}:</span><span>- ${peso(paidAmountOf(r))}</span></div>
+      <div class="receipt-row bold"><span>Balance to Pay:</span><span>${peso(balanceToPay(r))}</span></div>` : ''}
       <div class="receipt-actions">
         <button class="btn-print" id="receiptPrintBtn" type="button">Print / Download</button>
       </div>
