@@ -597,6 +597,7 @@
   .legend i{width:22px;height:5px;border-radius:999px;display:inline-block;}
   .legend .avail i{background:var(--leaf);}
   .legend .booked i{background:var(--clay);}
+  .legend .past i{background:#9aa39a;opacity:.55;}
 
   .date-picker{
     display:flex; align-items:center; gap:10px; background:#fff; border:1px solid var(--sand-dim);
@@ -1783,3 +1784,5 @@ body.dark-mode .topbar-weather{background:var(--dark-carbon);border-color:var(--
   .sidebar .weather-card{padding-top:8px;}
   .sidebar .weather-loc{margin-top:4px;}
 }
+
+.legend{flex-wrap:wrap}
