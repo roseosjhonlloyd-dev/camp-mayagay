@@ -549,6 +549,14 @@ function openReservationModal(id) {
       return h;
     })() +
     '<div class="modal-info-row"><span>Total Amount</span><span>' + peso2(r.total_amount) + '</span></div>' +
+    (function () {
+      var d = r.data || {}, rec = Number(r.amount_paid) || 0, sent = Number(d.payAmountSent) || 0;
+      var paid = rec > 0 ? rec : sent;
+      if (!(paid > 0)) return '';
+      var bal = Math.max(0, (Number(r.total_amount) || 0) - paid);
+      return '<div class="modal-info-row"><span>Less: Payment ' + (rec > 0 ? 'Received' : 'Sent (unverified)') + '</span><span>- ' + peso2(paid) + '</span></div>' +
+        '<div class="modal-info-row"><span><b>Balance to Pay</b></span><span><b>' + peso2(bal) + '</b></span></div>';
+    })() +
     '<div class="modal-info-row"><span>Status</span><span><span class="status-pill ' + pillClass + '">' + statusLabel + '</span></span></div>' +
     ((r.cancel_requested || ((r.status === 'declined' || r.status === 'cancelled') && r.cancel_reason)) ? '<div class="modal-info-row"><span>' + (r.status === 'declined' ? 'Decline Reason' : 'Cancellation Reason') + '</span><span>' + (r.cancel_reason || '-') + '</span></div>' : '') +
     '<div class="modal-info-row"><span>Payment Method</span><span>' + (r.payment_method || '-') + '</span></div>' +
