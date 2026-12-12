@@ -1665,10 +1665,14 @@ function renderAccommodationTable() {
     html += '  <td><span class="status-pill ' + (a.status === 'available' ? 'confirmed' : 'cancelled') + '">' + statusLabel + '</span>' +
             (a.status === 'unavailable' ? '<div class="maint-until-note" style="font-size:12px;margin-top:4px;opacity:.8">' +
               (a.maintenance_until ? 'Maintenance until ' + fmtMaintDate(a.maintenance_until) : 'Maintenance (no end date)') +
-              (a.maintenance_reason ? '<br>Reason: ' + String(a.maintenance_reason).replace(/&/g,'&amp;').replace(/</g,'&lt;') : '') + '</div>' : '') + '</td>';
+              (a.maintenance_reason ? '<br>Reason: ' + String(a.maintenance_reason).replace(/&/g,'&amp;').replace(/</g,'&lt;') : '') + '</div>' : '') +
+            (a.temp_blocked_until ? '<div class="maint-until-note" style="font-size:12px;margin-top:4px;opacity:.8">Temporarily blocked until ' + fmtTempBlock(a.temp_blocked_until) + '</div>' : '') + '</td>';
     html += '  <td>';
     html += '    <div class="row-actions">';
-    html += '      <button class="row-action-btn" data-toggle-id="' + a.accommodation_id + '" data-current="' + a.status + '" title="Toggle availability" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M2 12C4 7 8 4.5 12 4.5S20 7 22 12C20 17 16 19.5 12 19.5S4 17 2 12Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.6"/></svg></button>';
+    if (!/dashboard-staff/.test(window.location.pathname)) {
+      html += '      <button class="row-action-btn" data-tempblock-id="' + a.accommodation_id + '" title="Temporary block" type="button"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M12 7.5V12L15 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+    }
+    html += '      <button class="row-action-btn" data-toggle-id=""' + a.accommodation_id + '" data-current="' + a.status + '" title="Toggle availability" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M2 12C4 7 8 4.5 12 4.5S20 7 22 12C20 17 16 19.5 12 19.5S4 17 2 12Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.6"/></svg></button>';
     html += '      <button class="row-action-btn" data-edit-acc-id="' + a.accommodation_id + '" title="Edit" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M4 20L4.6 16.7L16 5.3C16.6 4.7 17.6 4.7 18.2 5.3L18.7 5.8C19.3 6.4 19.3 7.4 18.7 8L7.3 19.4L4 20Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>';
     html += '      <button class="row-action-btn delete" data-delete-acc-id="' + a.accommodation_id + '" title="Delete" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M5 7H19M9 7V5C9 4.4 9.4 4 10 4H14C14.6 4 15 4.4 15 5V7M18 7L17.3 19C17.2 19.6 16.7 20 16 20H8C7.3 20 6.8 19.6 6.7 19L6 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
     html += '    </div>';
@@ -1677,6 +1681,9 @@ function renderAccommodationTable() {
   });
   tbody.innerHTML = html;
 
+  tbody.querySelectorAll('[data-tempblock-id]').forEach(function (btn) {
+    btn.addEventListener('click', function () { openTempBlock(btn.getAttribute('data-tempblock-id')); });
+  });
   tbody.querySelectorAll('[data-toggle-id]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var id = btn.getAttribute('data-toggle-id');
@@ -1965,6 +1972,53 @@ function openAccommodationModal(id) {
   renderAccAmenities();
   modal.classList.remove('hidden');
 }
+
+/* Temporary block: the admin types how many hours an accommodation stays blocked. */
+function fmtTempBlock(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(String(s || ''));
+  if (!m) return '';
+  var h = Number(m[4]), ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12; if (h === 0) h = 12;
+  var mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m[2]) - 1];
+  return mon + ' ' + Number(m[3]) + ', ' + h + ':' + m[5] + ' ' + ap;
+}
+var tempBlockAccId = null;
+function openTempBlock(id) {
+  var acc = (typeof allAccommodations !== 'undefined' ? allAccommodations : []).filter(function (x) { return String(x.accommodation_id) === String(id); })[0];
+  tempBlockAccId = id;
+  document.getElementById('tempBlockName').textContent = acc ? acc.accommodation_name : '';
+  document.getElementById('tempBlockHours').value = '';
+  document.getElementById('tempBlockError').style.display = 'none';
+  document.getElementById('tempBlockRemove').style.display = (acc && acc.temp_blocked_until) ? '' : 'none';
+  document.getElementById('tempBlockModal').classList.remove('hidden');
+  document.getElementById('tempBlockHours').focus();
+}
+function closeTempBlock() { document.getElementById('tempBlockModal').classList.add('hidden'); }
+function saveTempBlock(hours) {
+  var err = document.getElementById('tempBlockError');
+  if (isNaN(hours) || hours < 0 || hours > 72) {
+    err.textContent = 'Enter a whole number of hours from 1 to 72.';
+    err.style.display = 'block';
+    return;
+  }
+  adminApiCall('accommodations_block_temp', { accommodation_id: tempBlockAccId, hours: hours }).then(function (res) {
+    if (res && res.success) { closeTempBlock(); loadAccommodations(); }
+    else { err.textContent = (res && res.message) || 'Could not save the temporary block.'; err.style.display = 'block'; }
+  });
+}
+document.addEventListener('DOMContentLoaded', function () {
+  var ok = document.getElementById('tempBlockConfirm');
+  if (!ok) return;
+  ok.addEventListener('click', function () {
+    var v = document.getElementById('tempBlockHours').value.trim();
+    var n = /^\d+$/.test(v) ? parseInt(v, 10) : NaN;
+    if (!(n >= 1)) n = NaN;
+    saveTempBlock(n);
+  });
+  document.getElementById('tempBlockRemove').addEventListener('click', function () { saveTempBlock(0); });
+  document.getElementById('tempBlockCancel').addEventListener('click', closeTempBlock);
+  document.getElementById('tempBlockClose').addEventListener('click', closeTempBlock);
+});
 
 /* Calendar picker for the maintenance end date (same look as the walk-in calendar). */
 var maintCal = { y: 0, m: 0, sel: '', cb: null };

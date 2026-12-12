@@ -162,6 +162,28 @@ function ensureMaintenanceColumn(PDO $pdo): void
     $done = true;
 }
 
+/** Adds accommodations.temp_blocked_until (DATETIME, Manila time). The accommodation
+ *  cannot be booked by guests until this moment. NULL = no temporary block. */
+function ensureTempBlockColumn(PDO $pdo): void
+{
+    static $done = false;
+    if ($done) return;
+    $has = $pdo->query("SHOW COLUMNS FROM accommodations LIKE 'temp_blocked_until'")->fetch();
+    if (!$has) {
+        $pdo->exec('ALTER TABLE accommodations ADD COLUMN temp_blocked_until DATETIME NULL');
+    }
+    $done = true;
+}
+
+/** Returns the block end time (Y-m-d H:i:s, Manila) if it is still in the future, else null. */
+function activeTempBlock($value): ?string
+{
+    $value = trim((string)$value);
+    if ($value === '') return null;
+    $now = (new DateTime('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d H:i:s');
+    return $value > $now ? $value : null;
+}
+
 /** Adds reservations.amount_paid (how much the guest has actually paid).
  *  Existing rows already marked 'paid' are backfilled to their full total. */
 function ensureAmountPaidColumn(PDO $pdo): void
@@ -1178,6 +1200,7 @@ try {
             if ($user) requireModuleAccess($pdo, $user, 'accommodation');
             ensureAmenitiesColumn($pdo);
             ensureMaintenanceColumn($pdo);
+            ensureTempBlockColumn($pdo);
             applyBundledAccommodationPhotos($pdo);
             $stmt = $pdo->query('SELECT * FROM accommodations ORDER BY accommodation_id ASC');
             $accRows = $stmt->fetchAll();
@@ -1191,6 +1214,7 @@ try {
             }
             foreach ($accRows as &$accRow) {
                 $rtRow = $ratingMap[(int)($accRow['accommodation_id'] ?? 0)] ?? null;
+                $accRow['temp_blocked_until'] = activeTempBlock($accRow['temp_blocked_until'] ?? '');
                 $accRow['avg_rating']   = $rtRow ? (float)$rtRow['avg_rating'] : null;
                 $accRow['rating_count'] = $rtRow ? (int)$rtRow['rating_count'] : 0;
                 // If there is no image, or the saved upload no longer exists on disk
@@ -1391,6 +1415,28 @@ try {
             echo json_encode(['success' => true]);
             break;
 
+        case 'accommodations_block_temp':
+            // Admin only: temporarily block an accommodation for a number of hours
+            // (for example, cleaning after a guest checks out). hours = 0 removes the block.
+            requireAdmin($user);
+            $id    = (int)($input['accommodation_id'] ?? 0);
+            $hours = (int)($input['hours'] ?? -1);
+            if (!$id || $hours < 0 || $hours > 72) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Enter a number of hours from 1 to 72.']);
+                break;
+            }
+            ensureTempBlockColumn($pdo);
+            $until = null;
+            if ($hours > 0) {
+                $until = (new DateTime('now', new DateTimeZone('Asia/Manila')))
+                    ->modify('+' . $hours . ' hours')->format('Y-m-d H:i:s');
+            }
+            $pdo->prepare('UPDATE accommodations SET temp_blocked_until = :u WHERE accommodation_id = :id')
+                ->execute(['u' => $until, 'id' => $id]);
+            echo json_encode(['success' => true, 'temp_blocked_until' => $until]);
+            break;
+
         case 'accommodations_delete':
             requireAdmin($user);
             $id = (int)($input['accommodation_id'] ?? 0);
@@ -1554,6 +1600,15 @@ try {
             $stmt = $pdo->prepare('SELECT accommodation_id FROM accommodations WHERE slug = :slug');
             $stmt->execute(['slug' => $cabinId]);
             $accommodationId = $stmt->fetchColumn();
+            // Temporary block set by the admin: guests cannot book until it ends.
+            if ($accommodationId && !$isAdmin) {
+                ensureTempBlockColumn($pdo);
+                $tb = $pdo->prepare('SELECT temp_blocked_until FROM accommodations WHERE accommodation_id = :id');
+                $tb->execute(['id' => $accommodationId]);
+                if (activeTempBlock($tb->fetchColumn())) {
+                    deny('This accommodation is temporarily unavailable. Please try again later.', 409);
+                }
+            }
             if (!$accommodationId) {
                 $stmt = $pdo->prepare(
                     'INSERT INTO accommodations (slug, accommodation_name, price) VALUES (:slug, :name, :price)'

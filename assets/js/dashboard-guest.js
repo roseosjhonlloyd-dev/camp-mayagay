@@ -42,6 +42,7 @@
       image: a.image || null,
       maintenanceUntil: a.maintenance_until || null,
       maintenanceReason: a.maintenance_reason || '',
+      tempBlockedUntil: a.temp_blocked_until || null,
       avgRating: a.avg_rating != null ? Number(a.avg_rating) : null,
       ratingCount: Number(a.rating_count) || 0,
       amenities: Array.isArray(a.amenities) ? a.amenities : ['Complete beddings', 'Kettle', 'Plates', 'Mugs']
@@ -419,11 +420,11 @@
     return apiCall('accommodations_list', {}).then(res => {
       const rows = (res && res.success && res.accommodations) ? res.accommodations : [];
       CABINS = rows
-        .filter(a => a.status !== 'unavailable') // hindi na pwedeng i-book ang mga under maintenance
+        .filter(a => a.status !== 'unavailable' && !a.temp_blocked_until) // hindi na pwedeng i-book ang under maintenance o temporarily blocked
         .map(mapAccommodationToCabin);
       // Under-maintenance accommodations are still shown (no booking) with their end date.
       MAINT_CABINS = rows
-        .filter(a => a.status === 'unavailable')
+        .filter(a => a.status === 'unavailable' || a.temp_blocked_until)
         .map(mapAccommodationToCabin);
       // Lahat ng accommodation (kahit unavailable), para sa "All guest
       // reviews" filter at sa "Which room are you rating?" select -
@@ -832,17 +833,24 @@
     } else grid.innerHTML = pageItems.map(c => {
       if (MAINT_CABINS.indexOf(c) !== -1){
         const until = maintDateText(c.maintenanceUntil);
+        const tempOnly = !!c.tempBlockedUntil && !(until || c.maintenanceReason);
+        const tempText = (function(){
+          const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(String(c.tempBlockedUntil || ''));
+          if (!m) return '';
+          let h = Number(m[4]); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+          return maintDateText(m[1] + '-' + m[2] + '-' + m[3]) + ', ' + h + ':' + m[5] + ' ' + ap;
+        })();
         return `
       <div class="accom-card acc2-card acc2-maint">
         <div class="accom-art" style="background:${ART_BG[c.icon]}${c.image ? ";--art-img:url('" + encodeURI(c.image).replace(/'/g, '%27') + "')" : ''}">
           ${accomSlider(c)}
-          <span class="acc2-badge none">Under maintenance</span>
+          <span class="acc2-badge none">${tempOnly ? 'Temporarily unavailable' : 'Under maintenance'}</span>
           <div class="acc2-price"><b>${peso(c.price)}</b> / ${c.unit}</div>
         </div>
         <div class="acc2-body">
           <div class="acc2-titlerow"><p class="accom-name">${c.name}</p></div>
           <p class="accom-note">${c.note || ''}</p>
-          <p class="acc2-maint-note">${until ? 'Under maintenance until <b>' + until + '</b>. Not available for booking.' : 'Under maintenance. Not available for booking.'}${c.maintenanceReason ? '<br>Reason: ' + escHtml(c.maintenanceReason) : ''}</p>
+          <p class="acc2-maint-note">${tempOnly ? 'Temporarily unavailable until <b>' + tempText + '</b>. Please check back later.' : until ? 'Under maintenance until <b>' + until + '</b>. Not available for booking.' : 'Under maintenance. Not available for booking.'}${c.maintenanceReason ? '<br>Reason: ' + escHtml(c.maintenanceReason) : ''}</p>
         </div>
       </div>`;
       }
