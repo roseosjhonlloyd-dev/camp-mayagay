@@ -439,6 +439,10 @@ function renderReservationTable() {
     } else if (r.status === 'confirmed') {
       html += '<button class="row-action-btn approve" data-action="complete" data-id="' + r.id + '" title="Mark completed" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M6 12.5L10 16.5L18 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
     }
+    if (r.status === 'completed' || (r.status === 'confirmed' && typeof isReservationDone === 'function' && isReservationDone(r))) {
+      var blockedNow = r.data && r.data.cleaningBlockUntil && new Date(r.data.cleaningBlockUntil) > new Date();
+      html += '<button class="row-action-btn' + (blockedNow ? ' decline' : '') + '" data-action="block" data-blocked="' + (blockedNow ? '1' : '0') + '" data-id="' + r.id + '" title="' + (blockedNow ? 'Unblock accommodation' : 'Block temporarily (cleaning, 3 hrs)') + '" type="button"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8"/><path d="M6.5 6.5L17.5 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>';
+    }
     html += '<button class="row-action-btn delete" data-action="delete" data-id="' + r.id + '" title="Delete" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M5 7H19M9 7V5C9 4.4 9.4 4 10 4H14C14.6 4 15 4.4 15 5V7M18 7L17.3 19C17.2 19.6 16.7 20 16 20H8C7.3 20 6.8 19.6 6.7 19L6 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
     html += '    </div>';
     html += '  </td>';
@@ -490,6 +494,18 @@ function renderReservationTable() {
           showAdminToast('Could not reach the server. Please try again.', true);
           btn.disabled = false;
         });
+        return;
+      }
+
+      if (action === 'block') {
+        var wasBlocked = btn.getAttribute('data-blocked') === '1';
+        if (!wasBlocked && !window.confirm('Temporarily block this accommodation for 3 hours (cleaning)? Guests will see it as Booked for today.')) return;
+        btn.disabled = true;
+        adminApiCall('reservation_block_temp', { id: id, hours: wasBlocked ? 0 : 3 }).then(function (res) {
+          if (res && res.success) showAdminToast(wasBlocked ? 'Accommodation unblocked.' : 'Accommodation blocked for 3 hours.');
+          else showAdminToast((res && res.message) || 'Could not update the block.', true);
+          loadAllReservations();
+        }).catch(function () { showAdminToast('Could not reach the server. Please try again.', true); btn.disabled = false; });
         return;
       }
 

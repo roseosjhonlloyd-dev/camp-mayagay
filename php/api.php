@@ -1449,6 +1449,14 @@ try {
                     'check_in'  => $row['check_in_date'],
                     'check_out' => $out,
                 ];
+                // Temporary cleaning block set by admin/staff after a stay finishes: blocks today only.
+                $rd = json_decode((string)$row['data'], true);
+                $until = is_array($rd) ? (string)($rd['cleaningBlockUntil'] ?? '') : '';
+                if ($until !== '' && strtotime($until) > time()) {
+                    $todayMnl = (new DateTime('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
+                    $tomorrowMnl = (new DateTime('tomorrow', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
+                    $bookings[] = ['slug' => $row['slug'], 'check_in' => $todayMnl, 'check_out' => $tomorrowMnl];
+                }
             }
             echo json_encode(['success' => true, 'bookings' => $bookings]);
             break;
@@ -1823,6 +1831,31 @@ try {
             if (!$iid) { deny('Invalid id.', 422); }
             $pdo->prepare('DELETE FROM incident_reports WHERE incident_id = :id')->execute(['id' => $iid]);
             echo json_encode(['success' => true]);
+            break;
+
+        case 'reservation_block_temp':
+            requireModuleAccess($pdo, $user, 'reservation');
+            $bid   = (int)($input['id'] ?? 0);
+            $hours = (int)($input['hours'] ?? 3);
+            $hours = max(0, min(24, $hours));
+            $st = $pdo->prepare('SELECT data FROM reservations WHERE reservation_id = :id');
+            $st->execute(['id' => $bid]);
+            $found = $st->fetch();
+            if (!$bid || !$found) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Reservation not found.']);
+                break;
+            }
+            $bd = json_decode((string)$found['data'], true);
+            if (!is_array($bd)) { $bd = []; }
+            if ($hours > 0) {
+                $bd['cleaningBlockUntil'] = (new DateTime('now', new DateTimeZone('Asia/Manila')))->modify('+' . $hours . ' hours')->format('c');
+            } else {
+                unset($bd['cleaningBlockUntil']);
+            }
+            $pdo->prepare('UPDATE reservations SET data = :d WHERE reservation_id = :id')
+                ->execute(['d' => json_encode($bd, JSON_UNESCAPED_UNICODE), 'id' => $bid]);
+            echo json_encode(['success' => true, 'until' => $bd['cleaningBlockUntil'] ?? null]);
             break;
 
         case 'reservations_update_status':

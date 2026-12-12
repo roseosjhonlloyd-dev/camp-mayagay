@@ -476,9 +476,6 @@
     return h < CLEANING_END_HOUR;
   }
   function isBookedOn(cabinId, dayKey){
-    // Temporary block: an accommodation whose guest just checked out today
-    // stays unavailable until 3:00 PM (cleaning / turnover).
-    if (dayKey === todayKey() && cleaningWindowActive() && realBookings.some(b => b.slug === cabinId && String(b.check_out).slice(0, 10) === dayKey)) return true;
     return realBookings.some(b => b.slug === cabinId &&
       String(b.check_in).slice(0, 10) <= dayKey && dayKey < String(b.check_out).slice(0, 10));
   }
