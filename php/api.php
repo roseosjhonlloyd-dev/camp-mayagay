@@ -1455,7 +1455,7 @@ try {
                 if ($until !== '' && strtotime($until) > time()) {
                     $todayMnl = (new DateTime('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
                     $tomorrowMnl = (new DateTime('tomorrow', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
-                    $bookings[] = ['slug' => $row['slug'], 'check_in' => $todayMnl, 'check_out' => $tomorrowMnl];
+                    $bookings[] = ['slug' => $row['slug'], 'check_in' => $todayMnl, 'check_out' => $tomorrowMnl, 'cleaning' => true];
                 }
             }
             echo json_encode(['success' => true, 'bookings' => $bookings]);

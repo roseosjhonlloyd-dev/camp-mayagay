@@ -782,7 +782,9 @@
     DAYS.forEach((d, i) => { if (!isPastDay(i) && state.availability[availKey(c.id, i)]) n++; });
     return n;
   }
+  function isTempBlocked(c){ return realBookings.some(b => b.cleaning && b.slug === c.id); }
   function availBadgeText(c){
+    if (isTempBlocked(c)) return 'Not available';
     const n = weekAvailCount(c);
     const remaining = DAYS.filter((d, i) => !isPastDay(i)).length;
     if (remaining === 0) return 'Week ended';
