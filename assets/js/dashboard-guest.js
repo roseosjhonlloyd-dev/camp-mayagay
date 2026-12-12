@@ -1464,6 +1464,8 @@
     if (scannedReceipt.ref && ref && ref !== scannedReceipt.ref) mismatch = 'Reference number does not match the receipt.';
     else if (scannedReceipt.amount != null && Math.abs(typedAmt - scannedReceipt.amount) > 0.009) mismatch = 'Amount does not match the receipt (' + peso(scannedReceipt.amount) + ').';
     else if (uploadedReceiptName && scannedReceipt.amount == null && !(typedAmt > 0)) mismatch = 'Enter the amount shown on your receipt.';
+    const needDown = pendingBooking && pendingBooking.downAmount;
+    if (!mismatch && uploadedReceiptName && needDown && typedAmt + 0.009 < needDown) mismatch = 'Please pay the exact 50% of the payment: ' + peso(needDown) + '.';
     if (mismatch) ready = false;
     document.querySelectorAll('.pay-panel').forEach(pn => {
       let m = pn.querySelector('.pay-mismatch');
