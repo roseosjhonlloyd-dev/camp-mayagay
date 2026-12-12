@@ -2123,6 +2123,7 @@
       <div class="receipt-row"><span>Accommodation:</span><span>${r.cabin}</span></div>
       <div class="receipt-row"><span>Capacity:</span><span>${r.capacity}</span></div>
       <div class="receipt-row"><span>Guests:</span><span>${r.guestsCount}</span></div>
+      ${(r.guest && Array.isArray(r.guest.others) && r.guest.others.filter(Boolean).length) ? `<div class="receipt-row"><span>Other Guests:</span><span style="text-align:right;">${r.guest.others.filter(Boolean).map(escHtml).join('<br>')}</span></div>` : ''}
       <br>
       <div class="receipt-row"><span>Payment Method:</span><span>${r.paymentMethod.toUpperCase()}</span></div>
       <div class="receipt-row"><span>Status:</span><span>${r.status.toUpperCase()}</span></div>
