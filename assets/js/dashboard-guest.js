@@ -1899,7 +1899,7 @@
   /* "Fully paid" when settled, otherwise the remaining balance. */
   function paymentBalanceHtml(r){
     const total = Number(r.total) || 0;
-    const paid = Number(r.amountPaid) || 0;
+    const paid = (typeof paidAmountOf === 'function') ? paidAmountOf(r) : (Number(r.amountPaid) || 0);
     if (r.payStatus === 'refunded') return '<span class="resv-balance refunded">Refunded</span>';
     if (r.payStatus === 'paid' || (total > 0 && paid >= total)) return '<span class="resv-balance paid">Fully paid</span>';
     return '<span class="resv-balance due">Remaining balance: ' + peso(Math.max(0, total - paid)) + '</span>';
