@@ -2126,6 +2126,12 @@
       <br>
       <div class="receipt-row"><span>Payment Method:</span><span>${r.paymentMethod.toUpperCase()}</span></div>
       <div class="receipt-row"><span>Status:</span><span>${r.status.toUpperCase()}</span></div>
+      ${(r.gcashRef || r.payAmountSent || r.payerName || r.payDateOnReceipt) ? `<hr class="receipt-divider">
+      <p class="receipt-section-label">PAYMENT DETAILS</p>
+      ${r.gcashRef ? `<div class="receipt-row"><span>Reference No.:</span><span>${escHtml(r.gcashRef)}</span></div>` : ''}
+      ${r.payAmountSent ? `<div class="receipt-row"><span>Amount Sent:</span><span>${peso(Number(r.payAmountSent) || 0)}</span></div>` : ''}
+      ${r.payerName ? `<div class="receipt-row"><span>Sender Name:</span><span>${escHtml(r.payerName)}</span></div>` : ''}
+      ${r.payDateOnReceipt ? `<div class="receipt-row"><span>Date on Receipt:</span><span>${escHtml(r.payDateOnReceipt)}</span></div>` : ''}` : ''}
       <hr class="receipt-divider">
       <p class="receipt-section-label">CHARGE SUMMARY</p>
       <div class="receipt-row"><span>Base Rate:</span><span>${peso(r.baseRate)}</span></div>
