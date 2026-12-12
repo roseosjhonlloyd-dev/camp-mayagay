@@ -2143,6 +2143,13 @@
       ${r.addons.length ? `<br><div class="receipt-row"><span>Add-ons:</span><span></span></div>` + r.addons.map(a => `<div class="receipt-row indent"><span>${a.label}:</span><span>${peso(a.price)}</span></div>`).join('') : ''}
       <hr class="receipt-divider">
       <div class="receipt-row bold"><span>Total Estimated Charges:</span><span>${peso(r.total)}</span></div>
+      ${(() => {
+        const paid = Number(r.amountPaid) > 0 ? Number(r.amountPaid) : (Number(r.payAmountSent) || 0);
+        if (!(paid > 0)) return '';
+        const bal = Math.max(0, Number(r.total) - paid);
+        return `<div class="receipt-row"><span>Less: Payment ${Number(r.amountPaid) > 0 ? 'Received' : 'Sent'}:</span><span>- ${peso(paid)}</span></div>
+      <div class="receipt-row bold"><span>Remaining Balance:</span><span>${peso(bal)}</span></div>`;
+      })()}
       <div class="receipt-actions">
         <button class="btn-print" id="receiptPrintBtn" type="button">Print / Download</button>
       </div>
